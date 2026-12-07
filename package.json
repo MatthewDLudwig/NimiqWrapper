@@ -1,7 +1,7 @@
 {
 	"name": "nimiq-wrapper",
 	"author": "Chugwig",
-	"version": "2.2.4",
+	"version": "3.0.0",
 	"description": "A wrapper around the Nimiq core API.",
 	"homepage": "https://github.com/MatthewDLudwig/NimiqWrapper#readme",
 	"repository": {
@@ -14,7 +14,7 @@
 	"keywords": [
 		"node", "nimiq"
 	],
-	"main": "releases/node/NimiqWrapper.js",
+	"main": "NimiqWrapper.js",
 	"license": "Apache 2.0",
 	"dependencies": {
 		"@nimiq/core": "^1.1.2"

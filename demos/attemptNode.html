@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset=utf-8 />
+    <title>NimiqWrapper Demo</title>
+	<script src="https://cdn.nimiq.com/v1.5/nimiq.js"></script>
+    <script src="../NimiqWrapper.js"></script>
+    <script>
+
+
+let wrapper = new NimiqWrapper();
+wrapper.loadClasses().then(() => {
+	wrapper.initNode().then(() => {
+		document.getElementById("status").innerHTML = "Success!";
+	}).catch(e => {
+		document.getElementById("status").innerHTML = e;
+	})
+}).catch(e => {
+	document.getElementById("status").innerHTML = e;
+})
+
+    </script>
+</head>
+<body>
+	<h1> Classes + Node </h1>
+	<p id="status"> Waiting </p>
+</body>
+</html>

@@ -3,8 +3,8 @@
 <head>
     <meta charset=utf-8 />
     <title>NimiqWrapper Demo</title>
-    <script src="https://cdn.nimiq.com/nimiq.js"></script>
-    <script src="../res/NimiqWrapper.js"></script>
+	<script src="https://cdn.nimiq.com/v1.5/nimiq.js"></script>
+    <script src="../NimiqWrapper.js"></script>
     <script>
 
 function _onConsensusEstablished() {
@@ -41,31 +41,30 @@ function _onPeersChanged() {
     document.getElementById('peers').innerText = wrapper.peerCount;
 }
 
-let wrapper = new NimiqWrapper({
-        consensusCallback : (status) => {
-                if (status == "lost") {
-                        console.error("Consensus lost");
-                } else if (status == "established") {
-                        _onConsensusEstablished();
-                }
-        },
-        headChangedCallback : () => _onHeadChanged(),
-        peersChangedCallback : () => _onPeersChanged()
+let wrapper = new NimiqWrapper();
+wrapper.listenForConsensus((status) => {
+	if (status == "lost") {
+			console.error("Consensus lost");
+	} else if (status == "established") {
+			_onConsensusEstablished();
+	}
 });
+wrapper.listenForPeers(NimiqWrapper.NOOP, () => _onPeersChanged());
+wrapper.listenForBlocks(() => _onHeadChanged());
 let wallet = null;
 
 function init(clientType = 'full') {
-    wrapper.initNode({
-        network: "test",
+    wrapper.start({
+        network : "test",
         type : clientType.toUpperCase(),
         whenReady : () => {
-                document.getElementById('message').innerText = 'Nimiq loaded. Connecting and establishing consensus.';
-                wallet = wrapper.accountHelper.createWallet();
-                if (clientType !== "nano") {
-                        wrapper.minerHelper.initMiner({
-                                soloMine : true
-                        });
-                }
+            document.getElementById('message').innerText = 'Nimiq loaded. Connecting and establishing consensus.';
+            wallet = wrapper.accountHelper.createWallet();
+            if (clientType !== "nano") {
+                wrapper.minerHelper.initMiner({
+                    soloMine : true
+                });
+            }
         }
     });
 }

@@ -202,6 +202,10 @@ class TransactionHelper {
 			}
 		}
 
+		if (txDetails.fee == 0 && this.getRemainingFreeTransactionsFor(txDetails.sender) == 0 && options.fallbackFee) {
+			txDetails.fee = options.fallbackFee;
+		}
+
 		if (txDetails.fee == 0 && this.getRemainingFreeTransactionsFor(txDetails.sender) == 0) {
 			this.theWrapper.callbacks.error("TransactionHelper:sendTransaction", NimiqWrapper.ERROR_MESSAGES.FREE_TX_LIMIT);
 		} else {
@@ -236,17 +240,68 @@ class TransactionHelper {
 				);
 			}
 
-			if (this.theWrapper.nodeType == "NANO") {
-				this.theWrapper.wrappedNode.consensus.relayTransaction(tx);
-			} else {
-				this.theWrapper.wrappedNode.mempool.pushTransaction(tx);
-			}
+			let finalCall = () => {
+				this.theWrapper.wrappedNode.mempool.on("transaction-added", (receipt) => {
+					if (receipt._hash.equals(tx._hash)) {
+						callback(receipt);
+					}
+				});
+			};
 
-			this.theWrapper.wrappedNode.mempool.on("transaction-added", (receipt) => {
-				if (receipt._hash.equals(tx._hash)) {
-					callback(receipt);
-				}
-			});
+			if (this.theWrapper.nodeType == "NANO") {
+				this.theWrapper.wrappedNode.consensus.relayTransaction(tx).then(finalCall);
+			} else {
+				this.theWrapper.wrappedNode.mempool.pushTransaction(tx).then(returnCode => {
+					if (returnCode != Nimiq.Mempool.ReturnCode.ACCEPTED) {
+						if (returnCode == Nimiq.Mempool.ReturnCode.FEE_TOO_LOW && options.fallbackFee) {
+							txDetails.fee = options.fallbackFee;
+							let anotherTx = null;
+							if (txDetails.extraData) {
+								anotherTx = new Nimiq.ExtendedTransaction(
+									txDetails.sender.address,
+									Nimiq.Account.Type.BASIC,
+									txDetails.recipient,
+									Nimiq.Account.Type.BASIC,
+									txDetails.value,
+									txDetails.fee,
+									txDetails.validity,
+									Nimiq.Transaction.Flag.NONE,
+									txDetails.extraData
+								);
+
+								let keyPair = txDetails.sender._keyPair;
+								let signature = Nimiq.Signature.create(
+									keyPair.privateKey,
+									keyPair.publicKey,
+									anotherTx.serializeContent()
+								);
+								let proof = Nimiq.SignatureProof.singleSig(keyPair.publicKey, signature);
+								anotherTx.proof = proof.serialize();
+							} else {
+								anotherTx = txDetails.sender.createTransaction(
+									txDetails.recipient,
+									txDetails.value,
+									txDetails.fee,
+									txDetails.validity
+								);
+							}
+							this.theWrapper.wrappedNode.mempool.pushTransaction(anotherTx).then(anotherCode => {
+								if (anotherCode != Nimiq.Mempool.ReturnCode.ACCEPTED) {
+									let errMess = Object.entries(Nimiq.Mempool.ReturnCode).filter(it => it[1] == anotherCode);
+									this.theWrapper.callbacks.error("TransactionHelper:sendTransaction", errMess.length > 0 ? errMess[0][0] : anotherCode);
+								} else {
+									finalCall();
+								}
+							});
+						} else {
+							let errMess = Object.entries(Nimiq.Mempool.ReturnCode).filter(it => it[1] == returnCode);
+							this.theWrapper.callbacks.error("TransactionHelper:sendTransaction", errMess.length > 0 ? errMess[0][0] : returnCode);
+						}
+					} else {
+						finalCall();
+					}
+				});
+			}
 		}
 	}
 }
